@@ -54,7 +54,7 @@ struct Screen {
     // Frames enough for the header to settle.
     void run(u32 frames = 20) {
         for (u32 f = 0; f < frames; ++f) {
-            grains::display(state, input, frame);
+            grains::display(state, opxy::SampleScreenInput{input, false, {}, {}, {}}, frame);
             if (!opxy::draw::valid(frame)) { std::printf("FAIL an invalid frame\n"); ++failures; return; }
         }
     }

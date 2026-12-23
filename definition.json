@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "grains",
   "name": "Grains",
   "parameters": [
@@ -12,7 +12,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 0,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "scan",
@@ -23,7 +25,10 @@
         "minimum": -1,
         "maximum": 1
       },
-      "display": "bipolar"
+      "slot": 1,
+      "unit": "percent",
+      "caption": "valueWithUnit",
+      "sign": "always"
     },
     {
       "id": "size",
@@ -34,7 +39,9 @@
         "minimum": 0.01,
         "maximum": 2
       },
-      "display": "duration"
+      "slot": 2,
+      "unit": "ms",
+      "caption": "valueWithUnit"
     },
     {
       "id": "dens",
@@ -45,7 +52,10 @@
         "minimum": 1,
         "maximum": 20
       },
-      "display": "ratio"
+      "slot": 3,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "spry",
@@ -56,7 +66,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "chrd",
@@ -65,16 +77,39 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "off",
-          "dtun",
-          "oct",
-          "5th",
-          "maj",
-          "min",
-          "harm"
+          {
+            "id": "off",
+            "label": "off"
+          },
+          {
+            "id": "dtun",
+            "label": "dtun"
+          },
+          {
+            "id": "oct",
+            "label": "oct"
+          },
+          {
+            "id": "choice3",
+            "label": "5th"
+          },
+          {
+            "id": "maj",
+            "label": "maj"
+          },
+          {
+            "id": "min",
+            "label": "min"
+          },
+          {
+            "id": "harm",
+            "label": "harm"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 5,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "shpe",
@@ -85,7 +120,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "mode",
@@ -94,15 +131,35 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "cloud",
-          "sync",
-          "osc",
-          "rcloud",
-          "rsync",
-          "rosc"
+          {
+            "id": "cloud",
+            "label": "cloud"
+          },
+          {
+            "id": "sync",
+            "label": "sync"
+          },
+          {
+            "id": "osc",
+            "label": "osc"
+          },
+          {
+            "id": "rcloud",
+            "label": "rcloud"
+          },
+          {
+            "id": "rsync",
+            "label": "rsync"
+          },
+          {
+            "id": "rosc",
+            "label": "rosc"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 7,
+      "unit": "none",
+      "caption": "enumLabel"
     }
   ],
   "presets": {},
@@ -124,5 +181,65 @@
       "texts": 18,
       "palette": 16
     }
+  },
+  "savedOrder": {
+    "parameters": [
+      [
+        "pos",
+        false,
+        []
+      ],
+      [
+        "scan",
+        false,
+        []
+      ],
+      [
+        "size",
+        false,
+        []
+      ],
+      [
+        "dens",
+        false,
+        []
+      ],
+      [
+        "spry",
+        false,
+        []
+      ],
+      [
+        "chrd",
+        false,
+        [
+          "off",
+          "dtun",
+          "oct",
+          "choice3",
+          "maj",
+          "min",
+          "harm"
+        ]
+      ],
+      [
+        "shpe",
+        false,
+        []
+      ],
+      [
+        "mode",
+        false,
+        [
+          "cloud",
+          "sync",
+          "osc",
+          "rcloud",
+          "rsync",
+          "rosc"
+        ]
+      ]
+    ],
+    "shift": []
   }
 }

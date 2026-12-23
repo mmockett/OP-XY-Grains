@@ -3,7 +3,7 @@
 #include "display.h"
 #include "core.h"
 #include "tables.h"
-#include <opxy/sample_overview.hpp>
+#include <opxy/sampling/SampleOverview.hpp>
 
 
 namespace grains {
@@ -15,7 +15,7 @@ namespace sample_view {
 }
 using sample_view::SampleSlot;
 
-// The track's amp envelope as the screen follows it (SDK 1.10, input.amp),
+// The track's amp envelope as the screen follows it (SDK 1.10, input.ampEnvelope().valueOr({-1, -1, -1, -1})),
 // so the note's motion lasts as long as its sound. The times and shapes are
 // stock OS 1.2.1's, from amp_curve.h (a byte-identical copy of the helper the
 // other suites use): a larger attack or decay is a longer stage, but a larger
@@ -184,12 +184,12 @@ void seconds(char* out, u32 frames, u32 rate) {
 // as the stock header does: the sampler's start and end, at their times in the
 // sample, the window, at its length, and the gain in stock's steps, +0, -12 or
 // +20 (with no gain known, gain_unavailable, its cell is blank).
-void shift_row(const Input& input, const opxy::u8 (&pages)[2][4], const opxy::draw::SampleOverview& o,
+void shift_row(const opxy::SampleScreenInput& input, const opxy::u8 (&pages)[2][4], const opxy::draw::SampleOverview& o,
                const char* (&titles)[8], char (&values)[8][header_capacity]) {
-    if (!input.shift) return;
+    if (!input.isShiftHeld()) return;
     u32 page = 0;   // as page_header finds it
     for (u32 col = 0; col < 4; ++col)
-        if (pages[1][col] != pages[0][col] && input.shown[col] == pages[1][col]) page = 1;
+        if (pages[1][col] != pages[0][col] && input.shown(col) == pages[1][col]) page = 1;
     const bool known = o.loaded && o.frames && o.rate;
     const u32 end = known && o.end && o.end <= o.frames ? o.end : o.frames, begin = o.begin < end ? o.begin : 0;
     const u32 marks[4] = {begin, end - begin, 0, end};
@@ -232,7 +232,7 @@ void place_trim(Frame& frame, const Sample& sample, bool shift) {
 // of the screen, so it's never scaled and keeps its width.
 void place_edge(Frame& frame, u32 node, i32 x, i32 y, i32 run, i32 down, u32 shade) {
     const i32 length = i32(sample_view::sample_root(u32(run * run + down * down)));
-    place(frame, node, x, y, unit, shade, stroke);
+    place(frame, node, x, y, unit, shade, opxy::draw::Paint::stroke);
     const Turn edge = {run * unit / length, down * unit / length};
     turn(frame, node, edge);
 }
@@ -250,32 +250,32 @@ void place_window(Frame& frame, i32 px, i32 shpe, bool held) {
 
 // scan is the read point's offset from pos while a note is held (Q16 of the
 // sample), so the marks follow it.
-void place_marks(Frame& frame, const Input& input, const Sample& sample, u32 scan, bool held) {
-    const i32 px = strip_x(sample, level(input.slots[kPos]) + scan);
-    place(frame, pos_node, px * unit, strip_y * unit, unit, bright, fill_and_stroke);
-    const i32 rate = scan_rate(input.slots[kScan]);
+void place_marks(Frame& frame, const opxy::SampleScreenInput& input, const Sample& sample, u32 scan, bool held) {
+    const i32 px = strip_x(sample, level(input.slots()[kPos]) + scan);
+    place(frame, pos_node, px * unit, strip_y * unit, unit, bright, opxy::draw::Paint::fill_and_stroke);
+    const i32 rate = scan_rate(input.slots()[kScan]);
     // The arrow grows with speed: 0.6x its length near the middle to 1.4x at 2x.
     const i32 grow = unit * 6 / 10 + i32(u32(rate < 0 ? -rate : rate) * 4 / 10 * u32(unit) >> 17);
     if (rate) {
-        place(frame, scan_arrow, px * unit, (strip_y - 21) * unit, grow, bright, stroke);
+        place(frame, scan_arrow, px * unit, (strip_y - 21) * unit, grow, bright, opxy::draw::Paint::stroke);
         if (rate < 0) { const Turn back = {-unit, 0}; turn(frame, scan_arrow, back); }
     } else {
         hide(frame, scan_arrow);
     }
-    if (!rate) place(frame, scan_frozen, px * unit, (strip_y - 21) * unit, unit, bright, stroke); else hide(frame, scan_frozen);
+    if (!rate) place(frame, scan_frozen, px * unit, (strip_y - 21) * unit, unit, bright, opxy::draw::Paint::stroke); else hide(frame, scan_frozen);
     // spry: the spread grains start within, either side of pos.
     const u32 span_px = u32(width) * ((sample.end - sample.begin) >> 4) >> 12;
-    const i32 spread = i32(level(input.slots[kSpry]) * (span_px / 2) >> 16);
+    const i32 spread = i32(level(input.slots()[kSpry]) * (span_px / 2) >> 16);
     if (spread) {
         const i32 first = strip_x(sample, 0), last = strip_x(sample, 0xffff);
         const i32 lo = px - spread < first ? first : px - spread, hi = px + spread > last ? last : px + spread;
-        place(frame, spray_first, lo * unit, strip_y * unit, unit, dim, fill_and_stroke);
-        place(frame, spray_first + 1, hi * unit, strip_y * unit, unit, dim, fill_and_stroke);
+        place(frame, spray_first, lo * unit, strip_y * unit, unit, dim, opxy::draw::Paint::fill_and_stroke);
+        place(frame, spray_first + 1, hi * unit, strip_y * unit, unit, dim, opxy::draw::Paint::fill_and_stroke);
     } else {
         hide(frame, spray_first);
         hide(frame, spray_first + 1);
     }
-    place_window(frame, px, input.slots[kShpe], held);
+    place_window(frame, px, input.slots()[kShpe], held);
 }
 
 void place_lanes(Frame& frame, u32 chord) {
@@ -283,7 +283,7 @@ void place_lanes(Frame& frame, u32 chord) {
     for (u32 i = 0; i < lane_counts[chord]; ++i) {
         const u32 note = lane_notes[chord][i];
         if (note % 12 == 0 || used >= lane_count) continue;     // octaves are drawn in the artwork
-        place(frame, lane_first + used++, left * unit, (root_y - i32(note) * semitone_px) * unit, unit, lane, stroke);
+        place(frame, lane_first + used++, left * unit, (root_y - i32(note) * semitone_px) * unit, unit, lane, opxy::draw::Paint::stroke);
     }
     while (used < lane_count) hide(frame, lane_first + used++);
 }
@@ -296,9 +296,9 @@ u32 next_random(DisplayState& state) {
 
 // ms until the next grain, as the engine spaces them (sync at 120 BPM: the
 // screen has no tempo).
-u32 interval_ms(DisplayState& state, const Input& input) {
-    const u32 mode = choice(input.slots[kMode], mode_count) % 3, size = size_ms(input.slots[kSize]);
-    const u32 overlap = overlap8(input.slots[kDens]);
+u32 interval_ms(DisplayState& state, const opxy::SampleScreenInput& input) {
+    const u32 mode = choice(input.slots()[kMode], mode_count) % 3, size = size_ms(input.slots()[kSize]);
+    const u32 overlap = overlap8(input.slots()[kDens]);
     u32 ms;
     if (mode == kSync) ms = 1000u >> ((overlap - 256) * 5 / ((grain_count - 1) * 256 + 1));
     else {
@@ -308,28 +308,28 @@ u32 interval_ms(DisplayState& state, const Input& input) {
     return ms < 40 ? 40 : ms;   // the screen shows at most eight at a time
 }
 
-void spawn(DisplayState& state, const Input& input) {
+void spawn(DisplayState& state, const opxy::SampleScreenInput& input) {
     ShownGrain* g = 0;
     for (u32 i = 0; i < grain_shown && !g; ++i) if (!state.grains[i].life) g = &state.grains[i];
     if (!g) return;
-    const u32 pos = level(input.slots[kPos]), spray = level(input.slots[kSpry]) >> 1;
+    const u32 pos = level(input.slots()[kPos]), spray = level(input.slots()[kSpry]) >> 1;
     i32 at = i32(pos) + i32(state.scan >> 0);
     if (spray) at += i32(next_random(state) % (2 * spray + 1)) - i32(spray);
     at &= 0xffff;   // the scan wraps around the sample, as audio's does
     g->position = opxy::u16(at);
     g->note = opxy::u8(state.spawned++);
-    const u32 size = size_ms(input.slots[kSize]);
+    const u32 size = size_ms(input.slots()[kSize]);
     g->life = opxy::u16(size < 150 ? 150 : size > 1500 ? 1500 : size);   // long enough to see
     g->age = 0;
     // Past half spry, grains drift off their note, up to 50 cents (2 px) either way.
-    const u32 chaos = level(input.slots[kSpry]), jitter = chaos > 32768 ? (chaos - 32768) * 2 : 0;
+    const u32 chaos = level(input.slots()[kSpry]), jitter = chaos > 32768 ? (chaos - 32768) * 2 : 0;
     g->drift = static_cast<signed char>(jitter ? i32(next_random(state) % 5) - 2 : 0);
     if (jitter < 32768 && (next_random(state) & 1)) g->drift = 0;   // below three quarters, about half do
 }
 
-void place_grains(DisplayState& state, const Input& input, Frame& frame, const Sample& sample, bool moving) {
-    const u32 chord = choice(input.slots[kChrd], 7);
-    const u32 size = size_ms(input.slots[kSize]);
+void place_grains(DisplayState& state, const opxy::SampleScreenInput& input, Frame& frame, const Sample& sample, bool moving) {
+    const u32 chord = choice(input.slots()[kChrd], 7);
+    const u32 size = size_ms(input.slots()[kSize]);
     const u32 length_px = u32(width) * size / sample.whole_ms;
     const u32 set = length_px < 10 ? 0 : length_px < 28 ? 1 : 2;
     const u32 authored[3] = {6, 16, 40};
@@ -343,13 +343,13 @@ void place_grains(DisplayState& state, const Input& input, Frame& frame, const S
         if (!moving) {
             // At rest: one still grain per chord note at pos.
             if (i >= lane_counts[chord]) { hide(frame, node); continue; }
-            g.position = opxy::u16(level(input.slots[kPos]));
+            g.position = opxy::u16(level(input.slots()[kPos]));
             g.note = opxy::u8(i);
             shade = 5;
         } else {
             if (!g.life) { hide(frame, node); continue; }
             // Brightest at its window's peak: dim to bright to dim, as shpe shapes it.
-            const u32 peak = u32(g.life) * window_peak(input.slots[kShpe]) >> 16;
+            const u32 peak = u32(g.life) * window_peak(input.slots()[kShpe]) >> 16;
             const u32 window = g.age < peak ? u32(g.age) * 11 / peak : u32(g.life - g.age) * 11 / (g.life - peak);
             shade = 3 + ((window * state.swell.level + 32768) >> 16);   // as loud as the envelope lets it
         }
@@ -358,7 +358,7 @@ void place_grains(DisplayState& state, const Input& input, Frame& frame, const S
         if (chord == 1) y += i32(g.note % 5) - 2;               // dtun scatters around the root
         if (moving) y -= g.drift;
         const i32 x = strip_x(sample, g.position);
-        place(frame, node, x * unit, y * unit, i32(scale), shade > 15 ? 15 : shade, stroke);
+        place(frame, node, x * unit, y * unit, i32(scale), shade > 15 ? 15 : shade, opxy::draw::Paint::stroke);
     }
 }
 }
@@ -377,24 +377,24 @@ inline void display_reset(DisplayState& state) {
     state.drawn = 0;
 }
 
-inline void display(DisplayState& state, const Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SampleScreenInput& input, Frame& frame) {
     const opxy::draw::SampleOverview& overview = *opxy_sample_overview();
     const Sample sample = read_sample(overview);
     // Header: titles and real-unit captions for the two pages.
     const char* own[8] = {"pos", "scan", "size", "dens", "spry", "chrd", "shpe", "mode"};
     char values[8][header_capacity] = {};
-    const u32 mode = choice(input.slots[kMode], mode_count), chord = choice(input.slots[kChrd], 7);
-    header_amount(values[kPos], header_capacity, input.slots[kPos]);
-    signed_tenths(values[kScan], scan_rate(input.slots[kScan]) * 10 / 65536);
-    const u32 size = size_ms(input.slots[kSize]);
+    const u32 mode = choice(input.slots()[kMode], mode_count), chord = choice(input.slots()[kChrd], 7);
+    header_amount(values[kPos], header_capacity, input.slots()[kPos]);
+    signed_tenths(values[kScan], scan_rate(input.slots()[kScan]) * 10 / 65536);
+    const u32 size = size_ms(input.slots()[kSize]);
     if (size < 1000) put(values[kSize], size)[0] = '\0';   // ms
     else { tenths(values[kSize], size / 100); copy(values[kSize] + 3, 2, "s"); }
-    const u32 overlap = overlap8(input.slots[kDens]);
+    const u32 overlap = overlap8(input.slots()[kDens]);
     if (mode % 3 == kSync) copy(values[kDens], header_capacity, divisions[(overlap - 256) * 5 / ((grain_count - 1) * 256 + 1)]);
     else tenths(values[kDens], overlap * 10 >> 8);
-    header_amount(values[kSpry], header_capacity, input.slots[kSpry]);
+    header_amount(values[kSpry], header_capacity, input.slots()[kSpry]);
     copy(values[kChrd], header_capacity, chord_names[chord]);
-    header_amount(values[kShpe], header_capacity, input.slots[kShpe]);
+    header_amount(values[kShpe], header_capacity, input.slots()[kShpe]);
     copy(values[kMode], header_capacity, mode_names[mode]);
     const opxy::u8 pages[2][4] = {{kPos, kScan, kSize, kDens}, {kSpry, kChrd, kShpe, kMode}};
     shift_row(input, pages, overview, own, values);
@@ -403,21 +403,21 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
 
     // A track change starts afresh; grains move only while a note sounds:
     // held, or in its amp envelope's release.
-    if (state.track != input.track) {
+    if (state.track != input.track().firmwareIndex()) {
         for (u32 i = 0; i < grain_shown; ++i) state.grains[i].life = 0;
         state.scan = 0;
-        state.track = input.track;
+        state.track = input.track().firmwareIndex();
     }
     const NoteEvents events = state.notes.update(input);
-    const bool held = input.held_notes != 0 && input.held_notes <= 128;
+    const bool held = input.heldNotes().valueOr(opxy::draw::notes_unavailable) != 0 && input.heldNotes().valueOr(opxy::draw::notes_unavailable) <= 128;
     if (events.hold_started) { state.scan = 0; state.next = 0; state.spawned = 0; }
-    const u32 ms = u32(clamp(input.elapsed, 0, 102)) * 1000 >> 10;
-    follow(state.swell, input.amp, held, events.hold_started, input.reduced_motion != 0, u32(clamp(input.elapsed, 0, 256)) * 15625u >> 4);
+    const u32 ms = u32(clamp(input.elapsed(), 0, 102)) * 1000 >> 10;
+    follow(state.swell, input.ampEnvelope().valueOr({-1, -1, -1, -1}), held, events.hold_started, input.reducedMotion() != 0, u32(clamp(input.elapsed(), 0, 256)) * 15625u >> 4);
     const bool sounding = held || state.swell.level;
-    const bool moving = sounding && !input.reduced_motion;
+    const bool moving = sounding && !input.reducedMotion();
     if (moving) {
         // The scan moves the read point on at its rate, through the part played.
-        const i32 rate = scan_rate(input.slots[kScan]);
+        const i32 rate = scan_rate(input.slots()[kScan]);
         state.scan += u32(rate / i32(sample.span_ms) * i32(ms));
         state.scan &= 0xffff;
         for (u32 i = 0; i < grain_shown; ++i) {
@@ -436,11 +436,11 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
     }
 
     // With no sample, the stage gives way to how to load one.
-    const bool snap = !state.drawn || input.reduced_motion;
+    const bool snap = !state.drawn || input.reducedMotion();
     state.drawn = 1;
     if (!overview.assigned) {
         place_strip(state, frame, overview, snap);   // hides the strip
-        place(frame, cover_stage, 0, 0, unit, 0, fill_and_stroke);
+        place(frame, cover_stage, 0, 0, unit, 0, opxy::draw::Paint::fill_and_stroke);
         hide(frame, cover_hint);
         for (u32 n = pos_node; n < grain_first + dash_lengths * grain_shown; ++n) hide(frame, n);
         for (u32 i = 0; i < 3; ++i) hide(frame, octave_first + i);
@@ -449,16 +449,16 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
         return;
     }
     hide(frame, cover_stage);
-    place(frame, cover_hint, 0, 0, unit, 0, fill_and_stroke);
-    for (u32 i = 0; i < 3; ++i) place(frame, octave_first + i, 0, 0, unit, octave, stroke);
+    place(frame, cover_hint, 0, 0, unit, 0, opxy::draw::Paint::fill_and_stroke);
+    for (u32 i = 0; i < 3; ++i) place(frame, octave_first + i, 0, 0, unit, octave, opxy::draw::Paint::stroke);
     place_strip(state, frame, overview, snap);
     place_marks(frame, input, sample, moving ? state.scan : 0, sounding);
     place_lanes(frame, chord);
     place_grains(state, input, frame, sample, moving);
-    place_trim(frame, sample, input.shift != 0);
+    place_trim(frame, sample, input.isShiftHeld() != 0);
     // While Shift is held on a loaded sample: the cloud dimmed under a cover,
     // and how to swap the sample over it; the strip, its markers and the
     // header stay bright.
-    sample_view::place_shift_overlay(frame, overlay_cover, overlay_icon, overlay_text, strip, input.shift && sample.overview);
+    sample_view::place_shift_overlay(frame, overlay_cover, overlay_icon, overlay_text, strip, input.isShiftHeld() && sample.overview);
 }
 }

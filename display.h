@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/page_header.hpp>
+#include <opxy/ui/PageHeader.hpp>
 
 namespace grains {
 // Matches resources.display: paths, points, nodes, texts, palette (docs/SCREEN.md).

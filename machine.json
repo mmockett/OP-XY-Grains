@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdk": "1.10",
+  "sdk": "^2.0",
   "kind": "sample",
   "description": "A granular sample synth: grains read around a scanning position, stacked into chords.",
   "base": "sampler",
